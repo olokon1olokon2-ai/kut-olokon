@@ -198,8 +198,8 @@ function renderApprovals(){
 }
 function render(){
  const query=($('staffSearch')?.value||'').trim().toLocaleLowerCase('ru-RU');
- const restoreSearch=/восстанов\\w*|повторн\\w*\\s+печат\\w*/i.test(query);
- const textQuery=query.replace(/восстанов\\w*|повторн\\w*\\s+печат\\w*/gi,'').trim();
+ const restoreSearch=/восстанов\w*|повторн\w*\s+печат\w*/i.test(query);
+ const textQuery=query.replace(/восстанов\w*|повторн\w*\s+печат\w*/gi,'').trim();
  const matches=x=>{
   if(restoreSearch&&!(x.approvalStatus==='approved'&&isPrinted(x)))return false;
   if(!textQuery)return true;
