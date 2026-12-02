@@ -175,7 +175,7 @@ function renderApprovals(){
    const docs=(x.passportFiles||[]).map((f,i)=>`<a href="/api/employees/${encodeURIComponent(x.id)}/documents/${encodeURIComponent(f.id)}" target="_blank" rel="noopener">Документ ${i+1}: ${esc(f.name)}</a>`).join(' · ');
    const passportInfo=[x.docNo?`Документ № ${x.docNo}`:'',x.birthDate?`Дата рождения: ${x.birthDate}`:'',x.expiryDate?`Действует до: ${x.expiryDate}`:''].filter(Boolean).join(' · ');
    const buttons=currentUser?.role==='approver'
-    ? `<div class="approval-buttons"><button class="green" data-approve="${esc(x.id)}">Подтвердить</button></div>`
+    ? `<div class="approval-buttons"><button class="secondary" data-review-edit="${esc(x.id)}">Редактировать</button><button class="green" data-approve="${esc(x.id)}">Подтвердить</button></div>`
     : `<div class="approval-buttons"><button class="green" data-approve="${esc(x.id)}">Подтвердить</button><button class="secondary" data-review-edit="${esc(x.id)}">Редактировать</button><button class="danger" data-reject="${esc(x.id)}">Отклонить</button><button class="danger" data-review-delete="${esc(x.id)}">Удалить</button></div>`;
    return `<div class="approval-row"><div class="approval-main"><strong>${esc(displayName(x))}</strong><div class="approval-meta">Организация: ${esc(x.department||'—')} · Должность: ${esc(x.job)} · Пропуск № ${esc(x.num)}<br>${passportInfo?esc(passportInfo)+'<br>':''}Добавил: ${esc(x.createdByName)} · ${esc(new Date(x.createdAt).toLocaleString('ru-RU'))}<br>${docs||'Паспортные документы не прикреплены'}</div></div>${buttons}</div>`;
   }).join('');
@@ -367,7 +367,7 @@ function renderLocalDatabase(){
   return `<div class="staffitem"><div><strong>${esc(displayName(x))}</strong><span>${esc(x.department||'—')} · ${esc(x.job||'—')} · пропуск № ${esc(x.num||'—')}</span><small>${esc(x.approvalStatus==='approved'?'Подтверждён':x.approvalStatus==='rejected'?'Возвращён':'Ожидает подтверждения')}</small><div class="doc-links">${photo}${docs?' · '+docs:''}</div></div></div>`;
  }).join('')+(rows.length>500?'<div class="hint">Показаны первые 500 совпадений. Уточните поиск.</div>':'');
 }
-function clearForm(){['fioFull','department','num','customJob'].forEach(id=>$(id).value='');$('job').value='';$('customJobWrap').hidden=true;$('photo').value='';$('passport').value='';selectedPassportFiles=[];$('editingId').value='';$('formTitle').textContent='Новый сотрудник';$('addBtn').textContent='Добавить пропуск';$('passportStatus').textContent='Для новой записи обязательно прикрепите паспорт. Суммарный размер фото и сканов — до 3,2 МБ. При исправлении старые документы сохраняются, если не загружать новые.';$('date').value=new Date().toISOString().slice(0,10)}
+function clearForm(){['fioFull','department','num','customJob'].forEach(id=>$(id).value='');$('job').value='';$('customJobWrap').hidden=true;$('photo').value='';$('passport').value='';selectedPassportFiles=[];$('editingId').value='';$('formTitle').textContent='Новый сотрудник';$('addBtn').textContent='Добавить пропуск';$('passportStatus').textContent='Для новой записи обязательно прикрепите паспорт. Суммарный размер фото и сканов — до 3,2 МБ. При исправлении старые документы сохраняются, если не загружать новые.';$('date').value=new Date().toISOString().slice(0,10)if(currentUser?.role==='approver')showApproverQueue();}
 function beginEdit(id){
  const x=entries.find(item=>item.id===id);if(!x||x.approvalStatus!=='rejected'||Number(x.createdBy)!==Number(currentUser.id))return;
  $('editingId').value=x.id;$('fioFull').value=displayName(x);
@@ -376,6 +376,11 @@ function beginEdit(id){
  $('photo').value='';$('passport').value='';selectedPassportFiles=[];$('formTitle').textContent='Исправление возвращённой записи';$('addBtn').textContent='Сохранить и отправить повторно';
  $('passportStatus').textContent=`Сейчас прикреплено документов: ${(x.passportFiles||[]).length}. Не выбирайте новые файлы, чтобы оставить старые; выберите новые, чтобы заменить комплект.`;
  $('formTitle').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function showApproverQueue(){
+ const layout=document.querySelector('.layout');
+ if(layout){layout.hidden=true;layout.querySelectorAll(':scope > section').forEach(section=>section.hidden=false)}
+ $('approvalPanel').hidden=false;
 }
 function beginApprovalEdit(id){
  const x=entries.find(item=>String(item.id)===String(id));
@@ -386,6 +391,9 @@ function beginApprovalEdit(id){
  if(options.includes(x.job)){$('job').value=x.job;$('customJobWrap').hidden=true}
  else{$('job').value='Другое';$('customJobWrap').hidden=false;$('customJob').value=x.job||''}
  $('photo').value='';$('passport').value='';selectedPassportFiles=[];
+ const layout=document.querySelector('.layout');
+ if(layout){layout.hidden=false;layout.querySelectorAll(':scope > section').forEach(section=>{section.hidden=!section.classList.contains('form')})}
+ $('approvalPanel').hidden=true;
  $('formTitle').textContent='Редактирование записи перед подтверждением';
  $('addBtn').textContent='Сохранить изменения';
  $('passportStatus').textContent=`Прикреплено документов: ${(x.passportFiles||[]).length}. Не выбирайте новые файлы, чтобы оставить старые; выберите новые, чтобы заменить комплект.`;
