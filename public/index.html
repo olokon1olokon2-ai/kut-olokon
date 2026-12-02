@@ -205,7 +205,9 @@ function render(){
  const waiting=filtered.filter(x=>x.approvalStatus==='pending').length;
  $('count').textContent=`Готовых пропусков: ${approved.length} · ожидают подтверждения: ${waiting}`;
  const pendingEntries=filtered.filter(x=>x.approvalStatus==='pending');
- $('staffCount').textContent=pendingEntries.length;
+  const restoreEntries=filtered.filter(x=>x.approvalStatus==='approved'&&isPrinted(x));
+  const staffEntries=[...pendingEntries,...restoreEntries];
+  $('staffCount').textContent=staffEntries.length;
  const visible=approved;
  if(!visible.length) $('cards').innerHTML='<div class="empty">Пока нет готовых пропусков. Здесь отображаются только записи, подтверждённые другим сотрудником.</div>';
  else $('cards').innerHTML=visible.map(passMarkup).join('');
@@ -228,7 +230,7 @@ function render(){
  $('staffList').querySelectorAll('[data-restore-print]').forEach(b=>b.addEventListener('click',()=>{
   const item=entries.find(x=>String(x.id)===String(b.dataset.restorePrint));
   if(!item||item.approvalStatus!=='approved'){alert('Сначала пропуск должен быть подтверждён.');return}
-  if(!confirm('Восстановить возможность печати этого пропуска? После этого его можно будет распечатать повторно.'))return;
+  
   const printed=getPrintedIds();printed.delete(String(item.id));savePrintedIds(printed);render();
   const updated=$('staffList').querySelector(`[data-reprint="${CSS.escape(String(item.id))}"]`);
   if(updated)updated.focus();
