@@ -782,9 +782,10 @@ async function route(req, user, pathname) {
   if (user.role === 'approver') {
     const canList = routePath === '/employees' && method === 'GET';
     const canApprove = /^\/employees\/[^/]+\/approve$/.test(routePath) && method === 'POST';
+    const canEditPending = /^\/employees\/[^/]+$/.test(routePath) && method === 'PUT';
     const canReadPhoto = /^\/employees\/[^/]+\/photo$/.test(routePath) && method === 'GET';
     const canReadDocument = /^\/employees\/[^/]+\/documents\/[^/]+$/.test(routePath) && method === 'GET';
-    if (!canList && !canApprove && !canReadPhoto && !canReadDocument) {
+    if (!canList && !canApprove && !canEditPending && !canReadPhoto && !canReadDocument) {
       return json({ error: 'Для учётной записи подтверждающего доступно только подтверждение ожидающих записей.' }, 403);
     }
   }
@@ -993,8 +994,16 @@ async function updateEmployee(id, form, uploads, user) {
   const existingResult = await (await database()).query('SELECT * FROM employees WHERE id=$1', [id]);
   const existing = existingResult.rows[0];
   if (!existing) return json({ error: 'Сотрудник не найден.' }, 404);
-  if (String(existing.created_by) !== String(user.id)) return json({ error: 'Исправлять эту запись может только сотрудник, который её создал.' }, 403);
-  if (existing.approval_status !== 'rejected') return json({ error: 'Исправлять можно только запись, возвращённую на доработку.' }, 409);
+  const approverEditing = user.role === 'approver'
+    && String(existing.created_by) !== String(user.id)
+    && existing.approval_status === 'pending';
+  const ownerEditing = String(existing.created_by) === String(user.id)
+    && existing.approval_status === 'rejected';
+  if (!approverEditing && !ownerEditing) {
+    return json({ error: user.role === 'approver'
+      ? 'Подтверждающий может редактировать только чужую запись, ожидающую подтверждения.'
+      : 'Исправлять можно только собственную запись, возвращённую на доработку.' }, 403);
+  }
   const existingDocs = await (await database()).query('SELECT id FROM documents WHERE employee_id=$1', [id]);
   if (!uploads.passports.length && existingDocs.rowCount === 0) return json({ error: 'Прикрепите хотя бы один скан паспорта или ID-карты.' }, 400);
   const files = await addUploadedFiles(id, uploads);
@@ -1003,8 +1012,14 @@ async function updateEmployee(id, form, uploads, user) {
     await withTransaction(async client => {
       const locked = await client.query('SELECT created_by,approval_status,photo_key,data_enc FROM employees WHERE id=$1 FOR UPDATE', [id]);
       if (!locked.rows[0]) throw Object.assign(new Error('Сотрудник не найден.'), { status: 404 });
-      if (String(locked.rows[0].created_by) !== String(user.id)) throw Object.assign(new Error('Исправлять эту запись может только её автор.'), { status: 403 });
-      if (locked.rows[0].approval_status !== 'rejected') throw Object.assign(new Error('Эта запись уже не ожидает исправления.'), { status: 409 });
+      const lockedApproverEdit = user.role === 'approver'
+        && String(locked.rows[0].created_by) !== String(user.id)
+        && locked.rows[0].approval_status === 'pending';
+      const lockedOwnerEdit = String(locked.rows[0].created_by) === String(user.id)
+        && locked.rows[0].approval_status === 'rejected';
+      if (!lockedApproverEdit && !lockedOwnerEdit) {
+        throw Object.assign(new Error('Запись больше не доступна для редактирования этой учётной записи.'), { status: 403 });
+      }
       const oldData = decryptJson(locked.rows[0].data_enc);
       const data = {
         ...oldData, surname, given, middle, fio: [surname, given, middle].filter(Boolean).join(' '),
@@ -1028,7 +1043,8 @@ async function updateEmployee(id, form, uploads, user) {
       }
       if (files.photoKey && locked.rows[0].photo_key) oldKeys.push(locked.rows[0].photo_key);
       await client.query(`INSERT INTO approval_events(employee_id,actor_id,action,comment,created_at)
-        VALUES($1,$2,'submitted','Повторно отправлено после исправления',NOW())`, [id, user.id]);
+        VALUES($1,$2,'submitted',$3,NOW())`, [id, user.id,
+          user.role === 'approver' ? 'Исправлено подтверждающим перед подтверждением' : 'Повторно отправлено после исправления']);
     });
     await Promise.all(oldKeys.map(deleteBlob));
     return json({ ok: true, approvalStatus: 'pending' });
