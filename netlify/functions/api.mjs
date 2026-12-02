@@ -962,7 +962,7 @@ async function createEmployeeFromForm(uploads, form, user) {
       }
       const data = {
         surname, given, middle, fio: [surname, given, middle].filter(Boolean).join(' '),
-        docNo: field('docNo'), birthDate: field('birthDate'), expiryDate: field('expiryDate'),
+        docNo: field('docNo') || oldData.docNo || '', birthDate: field('birthDate') || oldData.birthDate || '', expiryDate: field('expiryDate') || oldData.expiryDate || '',
         photoMime: files.photoMime || 'image/jpeg', dept, num,
         date: field('date') || new Date().toISOString().slice(0, 10), job,
       };
