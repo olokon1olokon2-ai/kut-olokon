@@ -72,12 +72,15 @@ button{border:0;border-radius:7px;padding:10px 13px;background:var(--blue);color
 <div class="field" id="customJobWrap" hidden><label for="customJob">Укажите должность</label><input id="customJob" placeholder="Введите должность"></div>
 <div class="actions"><button type="button" id="addBtn" class="green">Добавить пропуск</button><button type="button" id="clearBtn" class="secondary">Очистить поля</button></div>
 <div class="notice" id="dbStatus">Список сотрудников ещё не загружен. Используйте раздел «Локальная база сотрудников».</div>
-<div class="staff-search"><label for="staffSearch">Поиск сотрудников</label><input id="staffSearch" type="search" placeholder="№ пропуска, ФИО, организация или должность" autocomplete="off"><small>Поиск выполняется по всей общей базе сотрудников.</small></div>
-<div class="stafflist"><strong>Добавленные сотрудники: <span id="staffCount">0</span></strong><div id="staffList"></div></div>
 </section>
 <section class="panel"><div class="previewhead"><div><h2>Предпросмотр пропусков</h2><div class="small" id="count">Добавлено: 0 · видно 10 мест</div></div><div class="actions screen-only"><button class="green" id="printBtn">Печать А4</button><button type="button" class="secondary" id="generalPdfBtn">Общий отчёт PDF</button><button class="danger" id="resetBtn" style="display:none">Удалить все</button></div></div>
 <div id="cards" class="cards"><div class="empty">Список сотрудников ещё не загружен.</div></div></section>
 </div>
+<section class="panel" id="addedStaffPanel">
+  <h2>Список добавленных сотрудников</h2>
+  <div class="staff-search"><label for="staffSearch">Поиск сотрудников</label><input id="staffSearch" type="search" placeholder="№ пропуска, ФИО, организация или должность" autocomplete="off"><small>Поиск по добавленным сотрудникам.</small></div>
+  <div class="stafflist"><strong>Добавленные сотрудники: <span id="staffCount">0</span></strong><div id="staffList"></div></div>
+</section>
 <section class="panel" id="localDbPanel">
   <div class="previewhead"><div><h2>Локальная база сотрудников</h2><div class="small" id="localDbStatus">База ещё не загружена на этот компьютер.</div></div><button type="button" class="green" id="loadLocalDbBtn">Загрузить базу с сервера</button></div>
   <p class="hint">Список сотрудников загружается только по нажатию кнопки. После загрузки он сохраняется в этом браузере и доступен без повторного запроса списка к серверу. Для обновления нажмите кнопку ещё раз.</p>
