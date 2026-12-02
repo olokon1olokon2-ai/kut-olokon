@@ -14,7 +14,7 @@
 input[type=file]{padding:7px}.hint{font-size:12px;color:#66758a;line-height:1.45;margin:7px 0}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.screen-only{display:flex!important}.previewhead .screen-only{margin-top:0}
 button{border:0;border-radius:7px;padding:10px 13px;background:var(--blue);color:white;font-weight:bold;cursor:pointer}button:hover{filter:brightness(.95)}button.secondary{background:#52647c}button.green{background:#16804b}button.danger{background:#b42318}button:disabled{opacity:.55;cursor:wait}
 .notice{padding:10px;border-radius:8px;background:#eef6ff;color:#174a7a;font-size:12px;line-height:1.45;margin-top:12px;overflow-wrap:anywhere}
-.previewhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}.previewhead h2{margin:0}.small{font-size:12px;color:#697991}.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;align-items:start}.pass-preview-panel{display:none}
+.previewhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}.previewhead h2{margin:0}.small{font-size:12px;color:#697991}.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;align-items:start}.pass-preview-panel{display:block}
 .pass{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:9px;background:#dff5ff;container-type:inline-size;box-shadow:0 2px 8px #1233;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .pass .pdf-report-button{position:absolute;z-index:5;left:5px;bottom:5px;font-size:10px;padding:5px 7px;border-radius:5px;background:#173b76;color:#fff;opacity:.96}.pass .pdf-report-button:hover{filter:brightness(1.1)}
 .pass .art{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:0}.pass .emp-photo{position:absolute;z-index:2;left:8.7%;top:31.7%;width:21.3%;height:39.4%;object-fit:cover;border-radius:3.2%;display:none}
@@ -327,7 +327,16 @@ async function loadCachedEmployees(){
 async function loadEmployees(){
  const button=$('loadLocalDbBtn');if(button){button.disabled=true;button.textContent='Загрузка базы...'}
  try{
-  const data=await api('/api/employees');entries=data.employees||[];
+  const all=[];let offset=0;let total=Infinity;const pageSize=100;
+  while(offset<total){
+   const data=await api('/api/employees?limit='+pageSize+'&offset='+offset);
+   const batch=Array.isArray(data.employees)?data.employees:[];
+   all.push(...batch);
+   total=Number.isFinite(Number(data.total))?Number(data.total):all.length;
+   offset+=batch.length;
+   if(!batch.length)break;
+  }
+  entries=all;
   await saveLocalEmployees(currentUser.username,entries);
   render();
   const ok=entries.filter(x=>x.approvalStatus==='approved').length;
@@ -335,7 +344,7 @@ async function loadEmployees(){
   const when=new Date().toLocaleString('ru-RU');
   $('localDbStatus').textContent=`Локальная копия обновлена: ${entries.length} сотрудников · ${when}`;
   $('localDbList').dataset.loaded='yes';
-  setStatus(`База загружена и сохранена на этом компьютере. Всего: ${entries.length}; подтверждено: ${ok}; ожидает проверки: ${pending}.`);
+  setStatus(`База загружена частями и сохранена на этом компьютере. Всего: ${entries.length}; подтверждено: ${ok}; ожидает проверки: ${pending}.`);
  }finally{if(button){button.disabled=false;button.textContent='Загрузить базу с сервера'}}
  renderLocalDatabase();
 }
