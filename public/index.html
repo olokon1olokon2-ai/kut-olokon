@@ -201,7 +201,7 @@ function render(){
  const restoreSearch=/восстанов\w*|повторн\w*\s+печат\w*/i.test(query);
  const textQuery=query.replace(/восстанов\w*|повторн\w*\s+печат\w*/gi,'').trim();
  const matches=x=>{
-  if(restoreSearch&&!(x.approvalStatus==='approved'&&isPrinted(x)))return false;
+  if(restoreSearch&&x.approvalStatus!=='approved')return false;
   if(!textQuery)return true;
   return [displayName(x),x.surname,x.given,x.middle,x.fio,x.num,x.department,x.job]
    .filter(Boolean).join(' ').toLocaleLowerCase('ru-RU').includes(textQuery);
@@ -211,7 +211,7 @@ function render(){
  const waiting=filtered.filter(x=>x.approvalStatus==='pending').length;
  $('count').textContent=`Готовых пропусков: ${approved.length} · ожидают подтверждения: ${waiting}`;
  const pendingEntries=filtered.filter(x=>x.approvalStatus==='pending');
-  const restoreEntries=filtered.filter(x=>x.approvalStatus==='approved'&&isPrinted(x));
+  const restoreEntries=restoreSearch?filtered.filter(x=>x.approvalStatus==='approved'):filtered.filter(x=>x.approvalStatus==='approved'&&isPrinted(x));
   const staffEntries=[...pendingEntries,...restoreEntries];
   $('staffCount').textContent=staffEntries.length;
  const visible=approved;
@@ -224,10 +224,10 @@ function render(){
   const passportInfo=[x.docNo?`Документ № ${x.docNo}`:'',x.birthDate?`Рождение: ${x.birthDate}`:'',x.expiryDate?`Действует до: ${x.expiryDate}`:''].filter(Boolean).join(' · ');
   const canEdit = currentUser && x.approvalStatus==='rejected' && Number(x.createdBy)===Number(currentUser.id);
   const reprint = x.approvalStatus==='approved' && !isPrinted(x) ? `<button class="green" data-reprint="${esc(x.id)}">Распечатать</button>` : '';
-  const restorePrint = x.approvalStatus==='approved' && isPrinted(x) ? `<button class="secondary" data-restore-print="${esc(x.id)}">Восстановить</button>` : '';
+  const restorePrint = x.approvalStatus==='approved' && (isPrinted(x)||restoreSearch) ? `<button class="secondary" data-restore-print="${esc(x.id)}">Восстановить</button>` : '';
   const actions = `${reprint}${restorePrint}${canEdit?`<button class="green" data-edit="${esc(x.id)}">Исправить</button>`:''}${currentUser&&currentUser.role==='admin'?`<button class="danger" data-del="${esc(x.id)}">Удалить</button>`:''}`;
   return `<div class="staffitem"><div><strong>${esc(displayName(x))}</strong><span>${esc(x.department||'—')} · ${esc(x.job)} · пропуск № ${esc(x.num)}</span>${passportInfo?`<small>${esc(passportInfo)}</small>`:''}${statusLabel(x)}<br>${creator}${x.approvedByName?`<br><small>Подтвердил: ${esc(x.approvedByName)} · ${esc(x.approvedAt?new Date(x.approvedAt).toLocaleString('ru-RU'):'')}<br>Организация подтверждающего: ${esc(x.approvedByOrganization||'—')} · Должность: ${esc(x.approvedByPosition||'—')}</small>`:''}${links?`<div class="doc-links">${links}</div>`:(x.passportRestricted?'<small>Паспортные данные скрыты; доступ есть у автора и проверяющего</small>':'<small>Паспорт не прикреплён</small>')}</div><div class="actions">${actions}</div></div>`;
- }).join('')||(query?'<p class="hint">По вашему запросу записей нет.</p>':'<p class="hint">Нет записей, ожидающих подтверждения или требующих восстановления печати.</p>');
+ }).join('')||(query?'<p class="hint">По вашему запросу записей нет.</p>':'<p class="hint">Нет записей, ожидающих подтверждения или подтверждённых пропусков для восстановления.</p>');
  $('staffList').querySelectorAll('[data-reprint]').forEach(b=>b.addEventListener('click',()=>{
   const item=entries.find(x=>String(x.id)===String(b.dataset.reprint));
   if(!item||item.approvalStatus!=='approved'||isPrinted(item)){alert('Этот пропуск уже отмечен как распечатанный или ещё не подтверждён.');return}
