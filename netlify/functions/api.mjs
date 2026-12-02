@@ -254,7 +254,7 @@ async function ensureApproverRoleAllowed() {
       FROM pg_constraint
       WHERE conrelid = 'users'::regclass AND contype = 'c'
     `);
-    const roleConstraints = result.rows.filter(row => /\\brole\\b/i.test(row.definition || ''));
+    const roleConstraints = result.rows.filter(row => /\brole\b/i.test(row.definition || ''));
     if (roleConstraints.some(row => /approver/i.test(row.definition || ''))) return;
     for (const row of roleConstraints) {
       const safeName = String(row.conname).replace(/"/g, '""');
