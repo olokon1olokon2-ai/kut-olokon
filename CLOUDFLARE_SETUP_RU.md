@@ -5,11 +5,12 @@
 - API перенесён с Netlify Functions на Cloudflare Worker.
 - PostgreSQL подключается через `env.HYPERDRIVE`.
 - Зашифрованные файлы хранятся в приватном R2 через `env.EMPLOYEE_FILES`.
-- Схема БД находится в `migrations/0001_initial_schema.sql`.
+- Схема БД находится в `migrations/0001_initial_schema.sql`; дополнительные изменения схемы — отдельными файлами `migrations/0002_*.sql`.
 
 ## ВАЖНО: перед первым запуском
 1. Убедитесь, что пароль Neon был сброшен после прежней публикации строки подключения. Новую строку подключения не отправляйте в чат и не помещайте в Git.
-2. В Neon откройте SQL Editor, выберите базу `neondb` и выполните целиком SQL из `migrations/0001_initial_schema.sql`.
+2. В Neon откройте SQL Editor, выберите базу `neondb` и выполните целиком SQL из `migrations/0001_initial_schema.sql`. Если база уже создана и работает, повторно `0001` не запускайте.
+3. Для добавления роли «Подтверждающий» выполните в том же SQL Editor содержимое `migrations/0002_approver_role.sql`. Это расширит допустимые роли пользователей и не изменит записи сотрудников.
 3. В Cloudflare Worker `kut-olokon` → Settings → Variables and Secrets добавьте как **Secrets** три значения: `KUT_SESSION_SECRET`, `KUT_DATA_ENCRYPTION_KEY`, `KUT_SETUP_TOKEN`.
 4. Сгенерировать три значения можно локально командой `node scripts/generate-secrets.mjs` после `npm install`. Сохраните их в надёжном месте. Не публикуйте их и не отправляйте в чат.
 5. В Cloudflare у Worker должны быть bindings:
