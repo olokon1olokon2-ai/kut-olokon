@@ -962,7 +962,7 @@ async function createEmployeeFromForm(uploads, form, user) {
       }
       const data = {
         surname, given, middle, fio: [surname, given, middle].filter(Boolean).join(' '),
-        docNo: field('docNo') || oldData.docNo || '', birthDate: field('birthDate') || oldData.birthDate || '', expiryDate: field('expiryDate') || oldData.expiryDate || '',
+        docNo: field('docNo'), birthDate: field('birthDate'), expiryDate: field('expiryDate'),
         photoMime: files.photoMime || 'image/jpeg', dept, num,
         date: field('date') || new Date().toISOString().slice(0, 10), job,
       };
@@ -974,9 +974,18 @@ async function createEmployeeFromForm(uploads, form, user) {
       }
       await client.query(`INSERT INTO approval_events(employee_id,actor_id,action,comment,created_at)
         VALUES($1,$2,'submitted',NULL,$3)`, [id, user.id, createdAt]);
-      return true;
+      return { num };
     });
-    return json({ ok: true, id, approvalStatus: 'pending' }, 201);
+    return json({ ok: true, id, approvalStatus: 'pending', employee: {
+      id, surname, given, middle, fio: [surname, given, middle].filter(Boolean).join(' '),
+      department: dept, dept, num: result.num || field('num'), date: field('date') || new Date().toISOString().slice(0, 10),
+      job, docNo: field('docNo'), birthDate: field('birthDate'), expiryDate: field('expiryDate'),
+      photo: files.photoKey ? `/api/employees/${encodeURIComponent(id)}/photo` : '',
+      passportFiles: files.docs.map(doc => ({ id: doc.id, name: doc.originalName, mime: doc.mimeType, size: doc.size })),
+      createdAt, createdBy: String(user.id), createdByName: user.username,
+      approvalStatus: 'pending', approvedBy: null, approvedByName: '', approvedAt: '',
+      rejectedBy: null, rejectedByName: '', rejectedAt: '', rejectionReason: '',
+    } }, 201);
   } catch (error) {
     await Promise.all(files.keys.map(deleteBlob));
     throw error;
