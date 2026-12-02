@@ -14,7 +14,7 @@
 input[type=file]{padding:7px}.hint{font-size:12px;color:#66758a;line-height:1.45;margin:7px 0}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.screen-only{display:flex!important}.previewhead .screen-only{margin-top:0}
 button{border:0;border-radius:7px;padding:10px 13px;background:var(--blue);color:white;font-weight:bold;cursor:pointer}button:hover{filter:brightness(.95)}button.secondary{background:#52647c}button.green{background:#16804b}button.danger{background:#b42318}button:disabled{opacity:.55;cursor:wait}
 .notice{padding:10px;border-radius:8px;background:#eef6ff;color:#174a7a;font-size:12px;line-height:1.45;margin-top:12px;overflow-wrap:anywhere}
-.previewhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}.previewhead h2{margin:0}.small{font-size:12px;color:#697991}.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;align-items:start}
+.previewhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}.previewhead h2{margin:0}.small{font-size:12px;color:#697991}.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;align-items:start}.pass-preview-panel{display:none}
 .pass{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:9px;background:#dff5ff;container-type:inline-size;box-shadow:0 2px 8px #1233;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .pass .pdf-report-button{position:absolute;z-index:5;left:5px;bottom:5px;font-size:10px;padding:5px 7px;border-radius:5px;background:#173b76;color:#fff;opacity:.96}.pass .pdf-report-button:hover{filter:brightness(1.1)}
 .pass .art{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:0}.pass .emp-photo{position:absolute;z-index:2;left:8.7%;top:31.7%;width:21.3%;height:39.4%;object-fit:cover;border-radius:3.2%;display:none}
@@ -30,7 +30,7 @@ button{border:0;border-radius:7px;padding:10px 13px;background:var(--blue);color
 @media(max-width:760px){.layout{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @page{size:A4 portrait;margin:4mm}
 @media print{html,body{width:210mm!important;margin:0!important;padding:0!important}.sheet{box-sizing:border-box!important;width:202mm!important;grid-template-columns:99mm 99mm!important;grid-template-rows:repeat(5,55.6875mm)!important;row-gap:1.7mm!important;column-gap:2mm!important;overflow:hidden!important}.sheet .pass{box-sizing:border-box!important;width:99mm!important;height:55.6875mm!important;margin:0!important;display:block!important;break-inside:avoid!important;page-break-inside:avoid!important;outline:0.25mm dashed #777!important;outline-offset:0.55mm!important}}
-@media print{.pdf-report-button{display:none!important}body{background:#fff}.wrap{padding:0;max-width:none}.hero,.form,.previewhead,.stafflist,.screen-only,#usersPanel,.approval-panel{display:none!important}.layout{display:block}.panel{padding:0;box-shadow:none;border-radius:0}.cards{display:block}.pass{width:99mm;height:55.6875mm;aspect-ratio:16/9;display:inline-block;vertical-align:top;margin:0 1mm 1.6mm 0;border-radius:0;box-shadow:none}.sheet{width:202mm;min-height:287mm;display:grid;grid-template-columns:99mm 99mm;grid-auto-rows:55.6875mm;column-gap:2mm;row-gap:1.7mm;align-content:start;page-break-after:always;break-after:page}.sheet:last-child{page-break-after:auto;break-after:auto}.pass .val{font-size:2.2cqw}.pass .fio{font-size:2.32cqw!important}.pass .date{font-size:2.05cqw!important}.pass .job{font-size:1.65cqw!important;line-height:1.0;height:8.8%;white-space:normal;overflow:hidden;overflow-wrap:anywhere}.pass .emp-photo{display:block}}
+@media print{.pass-preview-panel{display:block!important}.pdf-report-button{display:none!important}body{background:#fff}.wrap{padding:0;max-width:none}.hero,.form,.previewhead,.stafflist,.screen-only,#usersPanel,.approval-panel{display:none!important}.layout{display:block}.panel{padding:0;box-shadow:none;border-radius:0}.cards{display:block}.pass{width:99mm;height:55.6875mm;aspect-ratio:16/9;display:inline-block;vertical-align:top;margin:0 1mm 1.6mm 0;border-radius:0;box-shadow:none}.sheet{width:202mm;min-height:287mm;display:grid;grid-template-columns:99mm 99mm;grid-auto-rows:55.6875mm;column-gap:2mm;row-gap:1.7mm;align-content:start;page-break-after:always;break-after:page}.sheet:last-child{page-break-after:auto;break-after:auto}.pass .val{font-size:2.2cqw}.pass .fio{font-size:2.32cqw!important}.pass .date{font-size:2.05cqw!important}.pass .job{font-size:1.65cqw!important;line-height:1.0;height:8.8%;white-space:normal;overflow:hidden;overflow-wrap:anywhere}.pass .emp-photo{display:block}}
 </style></head>
 <body><div class="wrap">
 <header class="hero"><div><h1>КУТ — Оформление пропусков ЖК «Олокон»</h1><p>Общая база сотрудников · вход с разных компьютеров · печать на А4</p></div><div class="top-actions"><span class="who" id="currentUser"></span><button class="secondary" id="usersToggle" style="display:none">Пользователи</button><button class="secondary" id="exportDatabaseBtn" style="display:none">Скачать архив базы</button><button class="secondary" id="logoutBtn">Выйти</button></div></header>
@@ -73,7 +73,7 @@ button{border:0;border-radius:7px;padding:10px 13px;background:var(--blue);color
 <div class="actions"><button type="button" id="addBtn" class="green">Добавить пропуск</button><button type="button" id="clearBtn" class="secondary">Очистить поля</button></div>
 <div class="notice" id="dbStatus">Список сотрудников ещё не загружен. Используйте раздел «Локальная база сотрудников».</div>
 </section>
-<section class="panel"><div class="previewhead"><div><h2>Предпросмотр пропусков</h2><div class="small" id="count">Добавлено: 0 · видно 10 мест</div></div><div class="actions screen-only"><button class="green" id="printBtn">Печать А4</button><button type="button" class="secondary" id="generalPdfBtn">Общий отчёт PDF</button><button class="danger" id="resetBtn" style="display:none">Удалить все</button></div></div>
+<section class="panel pass-preview-panel"><div class="previewhead"><div><h2>Печать подтверждённых пропусков</h2><div class="small" id="count">Добавлено: 0 · видно 10 мест</div></div><div class="actions screen-only"><button class="green" id="printBtn">Печать А4</button><button type="button" class="secondary" id="generalPdfBtn">Общий отчёт PDF</button><button class="danger" id="resetBtn" style="display:none">Удалить все</button></div></div>
 <div id="cards" class="cards"><div class="empty">Список сотрудников ещё не загружен.</div></div></section>
 </div>
 <section class="panel" id="addedStaffPanel">
@@ -204,12 +204,13 @@ function render(){
  const approved=filtered.filter(x=>x.approvalStatus==='approved');
  const waiting=filtered.filter(x=>x.approvalStatus==='pending').length;
  $('count').textContent=`Готовых пропусков: ${approved.length} · ожидают подтверждения: ${waiting}`;
- $('staffCount').textContent=filtered.length;
+ const pendingEntries=filtered.filter(x=>x.approvalStatus==='pending');
+ $('staffCount').textContent=pendingEntries.length;
  const visible=approved;
  if(!visible.length) $('cards').innerHTML='<div class="empty">Пока нет готовых пропусков. Здесь отображаются только записи, подтверждённые другим сотрудником.</div>';
  else $('cards').innerHTML=visible.map(passMarkup).join('');
  $('cards').querySelectorAll('[data-pdf-report]').forEach(b=>b.addEventListener('click',()=>{const item=entries.find(x=>String(x.id)===String(b.dataset.pdfReport));if(item)pdfReport(item)}));
- $('staffList').innerHTML=filtered.map(x=>{
+ $('staffList').innerHTML=pendingEntries.map(x=>{
   const links=(x.passportFiles||[]).map((f,j)=>`<a href="/api/employees/${encodeURIComponent(x.id)}/documents/${encodeURIComponent(f.id)}" target="_blank" rel="noopener">Документ ${j+1}: ${esc(f.name)}</a>`).join('');
   const creator=`<small>Добавил: ${esc(x.createdByName||'')}</small>`;
   const passportInfo=[x.docNo?`Документ № ${x.docNo}`:'',x.birthDate?`Рождение: ${x.birthDate}`:'',x.expiryDate?`Действует до: ${x.expiryDate}`:''].filter(Boolean).join(' · ');
@@ -218,7 +219,7 @@ function render(){
   const restorePrint = x.approvalStatus==='approved' && isPrinted(x) ? `<button class="secondary" data-restore-print="${esc(x.id)}">Восстановить печать</button>` : '';
   const actions = `${reprint}${restorePrint}${canEdit?`<button class="green" data-edit="${esc(x.id)}">Исправить</button>`:''}${currentUser&&currentUser.role==='admin'?`<button class="danger" data-del="${esc(x.id)}">Удалить</button>`:''}`;
   return `<div class="staffitem"><div><strong>${esc(displayName(x))}</strong><span>${esc(x.department||'—')} · ${esc(x.job)} · пропуск № ${esc(x.num)}</span>${passportInfo?`<small>${esc(passportInfo)}</small>`:''}${statusLabel(x)}<br>${creator}${x.approvedByName?`<br><small>Подтвердил: ${esc(x.approvedByName)} · ${esc(x.approvedAt?new Date(x.approvedAt).toLocaleString('ru-RU'):'')}<br>Организация подтверждающего: ${esc(x.approvedByOrganization||'—')} · Должность: ${esc(x.approvedByPosition||'—')}</small>`:''}${links?`<div class="doc-links">${links}</div>`:(x.passportRestricted?'<small>Паспортные данные скрыты; доступ есть у автора и проверяющего</small>':'<small>Паспорт не прикреплён</small>')}</div><div class="actions">${actions}</div></div>`;
- }).join('')||(query?'<p class="hint">По вашему запросу сотрудники не найдены.</p>':'<p class="hint">Пока нет сотрудников в общей базе.</p>');
+ }).join('')||(query?'<p class="hint">По вашему запросу нет записей, ожидающих подтверждения.</p>':'<p class="hint">Нет записей, ожидающих подтверждения. После подтверждения другим сотрудником запись исчезнет из этого списка.</p>');
  $('staffList').querySelectorAll('[data-reprint]').forEach(b=>b.addEventListener('click',()=>{
   const item=entries.find(x=>String(x.id)===String(b.dataset.reprint));
   if(!item||item.approvalStatus!=='approved'||isPrinted(item)){alert('Этот пропуск уже отмечен как распечатанный или ещё не подтверждён.');return}
