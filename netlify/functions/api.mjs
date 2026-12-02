@@ -244,6 +244,29 @@ async function withTransaction(fn) {
     throw error;
   } finally { /* The request owns this client; it closes after the response. */ }
 }
+
+// Upgrade the existing PostgreSQL role constraint only when an administrator
+// first creates an approver. This avoids requiring a separate database console.
+async function ensureApproverRoleAllowed() {
+  await withTransaction(async client => {
+    const result = await client.query(`
+      SELECT conname, pg_get_constraintdef(oid) AS definition
+      FROM pg_constraint
+      WHERE conrelid = 'users'::regclass AND contype = 'c'
+    `);
+    const roleConstraints = result.rows.filter(row => /\\brole\\b/i.test(row.definition || ''));
+    if (roleConstraints.some(row => /approver/i.test(row.definition || ''))) return;
+    for (const row of roleConstraints) {
+      const safeName = String(row.conname).replace(/"/g, '""');
+      await client.query(`ALTER TABLE users DROP CONSTRAINT "${safeName}"`);
+    }
+    await client.query(`
+      ALTER TABLE users
+      ADD CONSTRAINT users_role_check
+      CHECK (role IN ('admin', 'operator', 'approver'))
+    `);
+  });
+}
 function iso(value) { return value instanceof Date ? value.toISOString() : (value || ''); }
 function decodeEmployee(row, docs = []) {
   const data = decryptJson(row.data_enc);
@@ -886,6 +909,7 @@ async function route(req, user, pathname) {
     if (password.length < 12) return json({ error: 'Пароль должен содержать не менее 12 символов.' }, 400);
     const hash = await bcrypt.hash(password, 12);
     try {
+      if (role === 'approver') await ensureApproverRoleAllowed();
       const result = await (await database()).query('INSERT INTO users(username,password_hash,role,active,created_at) VALUES($1,$2,$3,true,NOW()) RETURNING id', [username, hash, role]);
       return json({ ok: true, id: Number(result.rows[0].id) }, 201);
     } catch (error) {
