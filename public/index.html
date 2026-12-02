@@ -210,7 +210,7 @@ function render(){
  if(!visible.length) $('cards').innerHTML='<div class="empty">Пока нет готовых пропусков. Здесь отображаются только записи, подтверждённые другим сотрудником.</div>';
  else $('cards').innerHTML=visible.map(passMarkup).join('');
  $('cards').querySelectorAll('[data-pdf-report]').forEach(b=>b.addEventListener('click',()=>{const item=entries.find(x=>String(x.id)===String(b.dataset.pdfReport));if(item)pdfReport(item)}));
- $('staffList').innerHTML=pendingEntries.map(x=>{
+ $('staffList').innerHTML=staffEntries.map(x=>{
   const links=(x.passportFiles||[]).map((f,j)=>`<a href="/api/employees/${encodeURIComponent(x.id)}/documents/${encodeURIComponent(f.id)}" target="_blank" rel="noopener">Документ ${j+1}: ${esc(f.name)}</a>`).join('');
   const creator=`<small>Добавил: ${esc(x.createdByName||'')}</small>`;
   const passportInfo=[x.docNo?`Документ № ${x.docNo}`:'',x.birthDate?`Рождение: ${x.birthDate}`:'',x.expiryDate?`Действует до: ${x.expiryDate}`:''].filter(Boolean).join(' · ');
