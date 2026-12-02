@@ -269,7 +269,10 @@ function decodeEmployee(row, docs = []) {
 }
 async function listEmployees(user, limit = 100, offset = 0) {
   const db = await database();
-  const countResult = await db.query('SELECT COUNT(*)::int AS total FROM employees');
+  const approverOnly = user.role === 'approver';
+  const countResult = approverOnly
+    ? await db.query("SELECT COUNT(*)::int AS total FROM employees WHERE approval_status='pending' AND created_by<>$1", [user.id])
+    : await db.query('SELECT COUNT(*)::int AS total FROM employees');
   const total = Number(countResult.rows[0]?.total || 0);
   const rows = await db.query(`
     SELECT e.*, creator.username AS created_by_username,
@@ -278,17 +281,20 @@ async function listEmployees(user, limit = 100, offset = 0) {
     LEFT JOIN users creator ON creator.id=e.created_by
     LEFT JOIN users approver ON approver.id=e.approved_by
     LEFT JOIN users rejecter ON rejecter.id=e.rejected_by
+    ${approverOnly ? "WHERE e.approval_status='pending' AND e.created_by<>$3" : ""}
     ORDER BY e.created_at, e.id
     LIMIT $1 OFFSET $2
-  `, [limit, offset]);
+  `, approverOnly ? [limit, offset, user.id] : [limit, offset]);
   const docs = await db.query(`
     SELECT id, employee_id, original_name, mime_type, byte_size
     FROM documents
     WHERE employee_id IN (
-      SELECT id FROM employees ORDER BY created_at, id LIMIT $1 OFFSET $2
+      SELECT id FROM employees
+      ${approverOnly ? "WHERE approval_status='pending' AND created_by<>$3" : ""}
+      ORDER BY created_at, id LIMIT $1 OFFSET $2
     )
     ORDER BY created_at, id
-  `, [limit, offset]);
+  `, approverOnly ? [limit, offset, user.id] : [limit, offset]);
   const grouped = new Map();
   for (const d of docs.rows) {
     const key = String(d.employee_id);
@@ -328,11 +334,13 @@ async function getEmployeePhotoAccess(user, employeeId) {
   const uid = String(user.id);
   // Every authenticated operator needs to see an approved employee photo
   // so that the shared, approved pass can be previewed and printed.
-  const allowed = user.role === 'admin'
-    || uid === String(row.created_by)
-    || row.approval_status === 'approved'
-    || (row.approval_status === 'pending' && uid !== String(row.created_by))
-    || (row.approval_status === 'rejected' && uid === String(row.rejected_by));
+  const allowed = user.role === 'approver'
+    ? row.approval_status === 'pending' && uid !== String(row.created_by)
+    : user.role === 'admin'
+      || uid === String(row.created_by)
+      || row.approval_status === 'approved'
+      || (row.approval_status === 'pending' && uid !== String(row.created_by))
+      || (row.approval_status === 'rejected' && uid === String(row.rejected_by));
   if (!allowed) return { status: 403 };
   return { row };
 }
@@ -341,11 +349,13 @@ async function getEmployeeDocumentAccess(user, employeeId) {
   if (!row) return { status: 404 };
   const uid = String(user.id);
   // Passport scans remain restricted even when the pass itself is approved.
-  const allowed = user.role === 'admin'
-    || uid === String(row.created_by)
-    || (row.approval_status === 'pending' && uid !== String(row.created_by))
-    || (row.approval_status === 'approved' && uid === String(row.approved_by))
-    || (row.approval_status === 'rejected' && uid === String(row.rejected_by));
+  const allowed = user.role === 'approver'
+    ? row.approval_status === 'pending' && uid !== String(row.created_by)
+    : user.role === 'admin'
+      || uid === String(row.created_by)
+      || (row.approval_status === 'pending' && uid !== String(row.created_by))
+      || (row.approval_status === 'approved' && uid === String(row.approved_by))
+      || (row.approval_status === 'rejected' && uid === String(row.rejected_by));
   if (!allowed) return { status: 403 };
   return { row };
 }
@@ -745,6 +755,17 @@ async function route(req, user, pathname) {
   if (!user) return json({ error: 'Требуется вход в систему.' }, 401);
   if (routePath === '/me' && method === 'GET') return json({ user });
 
+  // The dedicated approver account is deliberately limited to reviewing other users' pending records.
+  if (user.role === 'approver') {
+    const canList = routePath === '/employees' && method === 'GET';
+    const canApprove = /^\/employees\/[^/]+\/approve$/.test(routePath) && method === 'POST';
+    const canReadPhoto = /^\/employees\/[^/]+\/photo$/.test(routePath) && method === 'GET';
+    const canReadDocument = /^\/employees\/[^/]+\/documents\/[^/]+$/.test(routePath) && method === 'GET';
+    if (!canList && !canApprove && !canReadPhoto && !canReadDocument) {
+      return json({ error: 'Для учётной записи подтверждающего доступно только подтверждение ожидающих записей.' }, 403);
+    }
+  }
+
   if (routePath === '/export/full-database' && method === 'GET') {
     if (!requireAdmin(user)) return json({ error: 'Недостаточно прав.' }, 403);
     return await exportFullDatabase();
@@ -860,7 +881,7 @@ async function route(req, user, pathname) {
     const body = await bodyJson(req);
     const username = String(body.username || '').trim();
     const password = String(body.password || '');
-    const role = body.role === 'admin' ? 'admin' : 'operator';
+    const role = ['admin', 'approver'].includes(body.role) ? body.role : 'operator';
     if (!/^[a-zA-Z0-9._-]{3,40}$/.test(username)) return json({ error: 'Логин: от 3 до 40 символов (латиница, цифры, точка, _ или -).' }, 400);
     if (password.length < 12) return json({ error: 'Пароль должен содержать не менее 12 символов.' }, 400);
     const hash = await bcrypt.hash(password, 12);
@@ -995,6 +1016,7 @@ async function updateEmployee(id, form, uploads, user) {
 }
 
 async function reviewEmployee(id, action, comment, user) {
+  if (user.role === 'approver' && action !== 'approve') return json({ error: 'Подтверждающий может только подтвердить запись.' }, 403);
   if (action === 'reject' && comment.length < 3) return json({ error: 'Укажите причину возврата (минимум 3 символа).' }, 400);
   return await withTransaction(async client => {
     const result = await client.query('SELECT created_by,approval_status FROM employees WHERE id=$1 FOR UPDATE', [id]);
