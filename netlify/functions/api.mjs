@@ -245,6 +245,21 @@ async function withTransaction(fn) {
   } finally { /* The request owns this client; it closes after the response. */ }
 }
 
+// Allocate pass numbers without locking and counting the entire employees table
+// on every insert. The sequence is initialized once from the current record count.
+async function nextPassNumber(client) {
+  await client.query('SELECT pg_advisory_xact_lock(74829163)');
+  await client.query('CREATE SEQUENCE IF NOT EXISTS kut_pass_number_seq START WITH 1');
+  const state = await client.query('SELECT last_value, is_called FROM kut_pass_number_seq');
+  if (!state.rows[0]?.is_called) {
+    const count = await client.query('SELECT COUNT(*)::bigint AS n FROM employees');
+    const current = Number(count.rows[0]?.n || 0);
+    if (current > 0) await client.query("SELECT setval('kut_pass_number_seq', $1, true)", [current]);
+  }
+  const next = await client.query("SELECT nextval('kut_pass_number_seq') AS n");
+  return String(next.rows[0].n).padStart(4, '0');
+}
+
 // Upgrade the existing PostgreSQL role constraint only when an administrator
 // first creates an approver. This avoids requiring a separate database console.
 async function ensureApproverRoleAllowed() {
@@ -955,11 +970,7 @@ async function createEmployeeFromForm(uploads, form, user) {
     const createdAt = new Date().toISOString();
     const result = await withTransaction(async client => {
       let num = field('num');
-      if (!num) {
-        await client.query('LOCK TABLE employees IN SHARE ROW EXCLUSIVE MODE');
-        const count = await client.query('SELECT COUNT(*)::int AS n FROM employees');
-        num = String(count.rows[0].n + 1).padStart(4, '0');
-      }
+      if (!num) num = await nextPassNumber(client);
       const data = {
         surname, given, middle, fio: [surname, given, middle].filter(Boolean).join(' '),
         docNo: field('docNo'), birthDate: field('birthDate'), expiryDate: field('expiryDate'),
