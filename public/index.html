@@ -198,24 +198,21 @@ function renderApprovals(){
 }
 function render(){
  const query=($('staffSearch')?.value||'').trim().toLocaleLowerCase('ru-RU');
- const restoreSearch=/восстанов\w*|повторн\w*\s+печат\w*/i.test(query);
- const textQuery=query.replace(/восстанов\w*|повторн\w*\s+печат\w*/gi,'').trim();
  const matches=x=>{
-  if(restoreSearch&&x.approvalStatus!=='approved')return false;
-  if(!textQuery)return true;
+  if(!query)return true;
   return [displayName(x),x.surname,x.given,x.middle,x.fio,x.num,x.department,x.job]
-   .filter(Boolean).join(' ').toLocaleLowerCase('ru-RU').includes(textQuery);
+   .filter(Boolean).join(' ').toLocaleLowerCase('ru-RU').includes(query);
  };
  const filtered=entries.filter(matches);
  const approved=filtered.filter(x=>x.approvalStatus==='approved');
+ const printable=approved.filter(x=>!isPrinted(x));
  const waiting=filtered.filter(x=>x.approvalStatus==='pending').length;
- $('count').textContent=`Готовых пропусков: ${approved.length} · ожидают подтверждения: ${waiting}`;
+ $('count').textContent=`Готовы к печати: ${printable.length} · ожидают подтверждения: ${waiting}`;
  const pendingEntries=filtered.filter(x=>x.approvalStatus==='pending');
-  const restoreEntries=restoreSearch?filtered.filter(x=>x.approvalStatus==='approved'):filtered.filter(x=>x.approvalStatus==='approved'&&isPrinted(x));
-  const staffEntries=[...pendingEntries,...restoreEntries];
-  $('staffCount').textContent=staffEntries.length;
- const visible=approved;
- if(!visible.length) $('cards').innerHTML='<div class="empty">Пока нет готовых пропусков. Здесь отображаются только записи, подтверждённые другим сотрудником.</div>';
+ const staffEntries=[...pendingEntries,...printable];
+ $('staffCount').textContent=staffEntries.length;
+ const visible=printable;
+ if(!visible.length) $('cards').innerHTML='<div class="empty">Нет подтверждённых пропусков, ожидающих печати.</div>';
  else $('cards').innerHTML=visible.map(passMarkup).join('');
  $('cards').querySelectorAll('[data-pdf-report]').forEach(b=>b.addEventListener('click',()=>{const item=entries.find(x=>String(x.id)===String(b.dataset.pdfReport));if(item)pdfReport(item)}));
  $('staffList').innerHTML=staffEntries.map(x=>{
@@ -224,22 +221,13 @@ function render(){
   const passportInfo=[x.docNo?`Документ № ${x.docNo}`:'',x.birthDate?`Рождение: ${x.birthDate}`:'',x.expiryDate?`Действует до: ${x.expiryDate}`:''].filter(Boolean).join(' · ');
   const canEdit = currentUser && x.approvalStatus==='rejected' && Number(x.createdBy)===Number(currentUser.id);
   const reprint = x.approvalStatus==='approved' && !isPrinted(x) ? `<button class="green" data-reprint="${esc(x.id)}">Распечатать</button>` : '';
-  const restorePrint = x.approvalStatus==='approved' && (isPrinted(x)||restoreSearch) ? `<button class="secondary" data-restore-print="${esc(x.id)}">Восстановить</button>` : '';
-  const actions = `${reprint}${restorePrint}${canEdit?`<button class="green" data-edit="${esc(x.id)}">Исправить</button>`:''}${currentUser&&currentUser.role==='admin'?`<button class="danger" data-del="${esc(x.id)}">Удалить</button>`:''}`;
+  const actions = `${reprint}${canEdit?`<button class="green" data-edit="${esc(x.id)}">Исправить</button>`:''}${currentUser&&currentUser.role==='admin'?`<button class="danger" data-del="${esc(x.id)}">Удалить</button>`:''}`;
   return `<div class="staffitem"><div><strong>${esc(displayName(x))}</strong><span>${esc(x.department||'—')} · ${esc(x.job)} · пропуск № ${esc(x.num)}</span>${passportInfo?`<small>${esc(passportInfo)}</small>`:''}${statusLabel(x)}<br>${creator}${x.approvedByName?`<br><small>Подтвердил: ${esc(x.approvedByName)} · ${esc(x.approvedAt?new Date(x.approvedAt).toLocaleString('ru-RU'):'')}<br>Организация подтверждающего: ${esc(x.approvedByOrganization||'—')} · Должность: ${esc(x.approvedByPosition||'—')}</small>`:''}${links?`<div class="doc-links">${links}</div>`:(x.passportRestricted?'<small>Паспортные данные скрыты; доступ есть у автора и проверяющего</small>':'<small>Паспорт не прикреплён</small>')}</div><div class="actions">${actions}</div></div>`;
- }).join('')||(query?'<p class="hint">По вашему запросу записей нет.</p>':'<p class="hint">Нет записей, ожидающих подтверждения или подтверждённых пропусков для восстановления.</p>');
+ }).join('')||(query?'<p class="hint">По вашему запросу записей нет.</p>':'<p class="hint">Нет записей, ожидающих подтверждения или готовых к печати пропусков.</p>');
  $('staffList').querySelectorAll('[data-reprint]').forEach(b=>b.addEventListener('click',()=>{
   const item=entries.find(x=>String(x.id)===String(b.dataset.reprint));
   if(!item||item.approvalStatus!=='approved'||isPrinted(item)){alert('Этот пропуск уже отмечен как распечатанный или ещё не подтверждён.');return}
   $('printBtn').click();
- }));
- $('staffList').querySelectorAll('[data-restore-print]').forEach(b=>b.addEventListener('click',()=>{
-  const item=entries.find(x=>String(x.id)===String(b.dataset.restorePrint));
-  if(!item||item.approvalStatus!=='approved'){alert('Сначала пропуск должен быть подтверждён.');return}
-  
-  const printed=getPrintedIds();printed.delete(String(item.id));savePrintedIds(printed);render();
-  const updated=$('staffList').querySelector(`[data-reprint="${CSS.escape(String(item.id))}"]`);
-  if(updated)updated.focus();
  }));
  $('staffList').querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',async()=>{if(!confirm('Удалить эту запись и прикреплённые документы из общей базы?'))return;try{await api('/api/employees/'+encodeURIComponent(b.dataset.del),{method:'DELETE'});await loadEmployees()}catch(e){alert(e.message)}}));
  $('staffList').querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>beginEdit(b.dataset.edit)));
