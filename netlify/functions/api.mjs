@@ -267,8 +267,11 @@ function decodeEmployee(row, docs = []) {
     rejectionReason: row.rejection_reason || '',
   };
 }
-async function listEmployees(user) {
-  const rows = await (await database()).query(`
+async function listEmployees(user, limit = 100, offset = 0) {
+  const db = await database();
+  const countResult = await db.query('SELECT COUNT(*)::int AS total FROM employees');
+  const total = Number(countResult.rows[0]?.total || 0);
+  const rows = await db.query(`
     SELECT e.*, creator.username AS created_by_username,
       approver.username AS approved_by_username, rejecter.username AS rejected_by_username
     FROM employees e
@@ -276,15 +279,23 @@ async function listEmployees(user) {
     LEFT JOIN users approver ON approver.id=e.approved_by
     LEFT JOIN users rejecter ON rejecter.id=e.rejected_by
     ORDER BY e.created_at, e.id
-  `);
-  const docs = await (await database()).query('SELECT id, employee_id, original_name, mime_type, byte_size FROM documents ORDER BY created_at, id');
+    LIMIT $1 OFFSET $2
+  `, [limit, offset]);
+  const docs = await db.query(`
+    SELECT id, employee_id, original_name, mime_type, byte_size
+    FROM documents
+    WHERE employee_id IN (
+      SELECT id FROM employees ORDER BY created_at, id LIMIT $1 OFFSET $2
+    )
+    ORDER BY created_at, id
+  `, [limit, offset]);
   const grouped = new Map();
   for (const d of docs.rows) {
     const key = String(d.employee_id);
     if (!grouped.has(key)) grouped.set(key, []);
     grouped.get(key).push({ id: d.id, name: d.original_name, mime: d.mime_type, size: Number(d.byte_size) });
   }
-  return rows.rows.map(row => {
+  const employees = rows.rows.map(row => {
     const docsForEmployee = grouped.get(String(row.id)) || [];
     const decoded = decodeEmployee(row, docsForEmployee);
     const uid = String(user.id);
@@ -302,6 +313,7 @@ async function listEmployees(user) {
     }
     return decoded;
   });
+  return { employees, total };
 }
 async function findEmployeeFileRow(employeeId) {
   const result = await (await database()).query(`
@@ -739,7 +751,11 @@ async function route(req, user, pathname) {
   }
 
   if (routePath === '/employees' && method === 'GET') {
-    return json({ employees: await listEmployees(user), user });
+    const url = new URL(req.url);
+    const limit = Math.min(200, Math.max(1, Number.parseInt(url.searchParams.get('limit') || '100', 10) || 100));
+    const offset = Math.max(0, Number.parseInt(url.searchParams.get('offset') || '0', 10) || 0);
+    const page = await listEmployees(user, limit, offset);
+    return json({ ...page, user });
   }
 
   if (routePath === '/employees' && method === 'POST') {
