@@ -1,7 +1,7 @@
 import { access, readFile } from 'node:fs/promises';
 const required = [
   'public/index.html', 'public/login.html', 'public/setup.html',
-  'worker.js', 'netlify/functions/api.mjs', 'migrations/0001_initial_schema.sql',
+  'worker.js', 'netlify/functions/api.mjs', 'migrations/0001_initial_schema.sql', 'migrations/0002_approver_role.sql',
   'wrangler.jsonc'
 ];
 for (const file of required) await access(new URL(`../${file}`, import.meta.url));
