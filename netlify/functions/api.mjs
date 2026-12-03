@@ -796,12 +796,12 @@ async function route(req, user, pathname) {
   // The dedicated approver account is deliberately limited to reviewing other users' pending records.
   if (user.role === 'approver') {
     const canList = routePath === '/employees' && method === 'GET';
-    const canApprove = /^\/employees\/[^/]+\/approve$/.test(routePath) && method === 'POST';
+    const canReview = /^\/employees\/[^/]+\/(approve|reject)$/.test(routePath) && method === 'POST';
     const canEditPending = /^\/employees\/[^/]+$/.test(routePath) && method === 'PUT';
     const canReadPhoto = /^\/employees\/[^/]+\/photo$/.test(routePath) && method === 'GET';
     const canReadDocument = /^\/employees\/[^/]+\/documents\/[^/]+$/.test(routePath) && method === 'GET';
-    if (!canList && !canApprove && !canEditPending && !canReadPhoto && !canReadDocument) {
-      return json({ error: 'Для учётной записи подтверждающего доступно только подтверждение ожидающих записей.' }, 403);
+    if (!canList && !canReview && !canEditPending && !canReadPhoto && !canReadDocument) {
+      return json({ error: 'Для учётной записи подтверждающего доступна только проверка чужих ожидающих записей.' }, 403);
     }
   }
 
@@ -1076,8 +1076,8 @@ async function updateEmployee(id, form, uploads, user) {
 }
 
 async function reviewEmployee(id, action, comment, user) {
-  if (user.role === 'approver' && action !== 'approve') return json({ error: 'Подтверждающий может только подтвердить запись.' }, 403);
-  if (action === 'reject' && comment.length < 3) return json({ error: 'Укажите причину возврата (минимум 3 символа).' }, 400);
+  if (!['approve', 'reject'].includes(action)) return json({ error: 'Неизвестное действие с пропуском.' }, 400);
+  if (action === 'reject' && comment.length < 3) return json({ error: 'Укажите причину отклонения (минимум 3 символа).' }, 400);
   return await withTransaction(async client => {
     const result = await client.query('SELECT created_by,approval_status FROM employees WHERE id=$1 FOR UPDATE', [id]);
     const employee = result.rows[0];
